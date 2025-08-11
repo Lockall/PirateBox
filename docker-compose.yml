@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    container_name: piratebox_reborn_backend
+    # Le volume ci-dessous mappe le dossier './uploads' de l'hôte
+    # vers le dossier '/uploads' à l'intérieur du conteneur du backend.
+    # Le code Python dans 'main.py' est configuré pour utiliser '/uploads' pour le stockage.
+    volumes:
+      - ./uploads:/uploads
+
+  frontend:
+    image: nginx:1.25-alpine
+    container_name: piratebox_reborn_frontend
+    ports:
+      # Expose le port 80 du conteneur Nginx sur le port 8080 de la machine hôte.
+      # L'application sera accessible via http://localhost:8080
+      - "8080:80"
+    volumes:
+      # Monte le fichier index.html et la configuration nginx en lecture seule.
+      - ./frontend/index.html:/usr/share/nginx/html/index.html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # S'assure que le service backend est démarré avant le frontend.
+    depends_on:
+      - backend

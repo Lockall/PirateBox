@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Piratebox-reborn</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f0f2f5; color: #1c1e21; margin: 0; padding: 2em; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .container { max-width: 800px; width: 100%; margin: auto; background: white; padding: 2em; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h1 { color: #1877f2; text-align: center; }
+        h2 { border-bottom: 2px solid #e7e7e7; padding-bottom: 0.5em; margin-top: 1.5em; }
+        #file-list { list-style-type: none; padding: 0; }
+        #file-list li { display: flex; justify-content: space-between; align-items: center; padding: 0.8em; border-bottom: 1px solid #ddd; transition: background-color 0.2s; }
+        #file-list li:hover { background-color: #f5f5f5; }
+        #file-list a { text-decoration: none; color: #0d6efd; font-weight: 500; }
+        #file-list a:hover { text-decoration: underline; }
+        form { margin-top: 1em; display: flex; flex-direction: column; gap: 1em; }
+        input[type="file"] { border: 1px solid #ccc; padding: 0.5em; border-radius: 6px; }
+        button { background-color: #1877f2; color: white; border: none; padding: 0.8em 1.2em; border-radius: 6px; font-size: 1em; cursor: pointer; transition: background-color 0.2s; }
+        button:hover { background-color: #166fe5; }
+        #status { margin-top: 1em; font-weight: bold; padding: 0.5em; border-radius: 6px; }
+        .status-success { color: #155724; background-color: #d4edda; }
+        .status-error { color: #721c24; background-color: #f8d7da; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Piratebox-reborn</h1>
+
+        <h2>Fichiers Partagés</h2>
+        <ul id="file-list"><p>Chargement...</p></ul>
+
+        <h2>Téléverser un fichier</h2>
+        <form id="upload-form">
+            <input type="file" id="file-input" required>
+            <button type="submit">Envoyer</button>
+        </form>
+        <div id="status"></div>
+    </div>
+
+    <script>
+        const fileList = document.getElementById('file-list');
+        const uploadForm = document.getElementById('upload-form');
+        const fileInput = document.getElementById('file-input');
+        const statusDiv = document.getElementById('status');
+
+        const API_PREFIX = '/api';
+
+        // --- Fonction pour afficher un statut ---
+        function showStatus(message, isError = false) {
+            statusDiv.textContent = message;
+            statusDiv.className = 'status'; // reset
+            if (message) {
+                statusDiv.classList.add(isError ? 'status-error' : 'status-success');
+            }
+        }
+
+        // --- Fonction pour lister les fichiers ---
+        async function fetchFiles() {
+            try {
+                const response = await fetch(`${API_PREFIX}/files/`);
+                if (!response.ok) throw new Error('Erreur réseau');
+                const files = await response.json();
+
+                fileList.innerHTML = ''; // Vider la liste
+                if (files.length === 0) {
+                    fileList.innerHTML = '<p>Aucun fichier partagé pour le moment.</p>';
+                } else {
+                    files.forEach(file => {
+                        const li = document.createElement('li');
+                        const a = document.createElement('a');
+                        a.href = `${API_PREFIX}/download/${encodeURIComponent(file)}`;
+                        a.textContent = file;
+                        li.appendChild(a);
+                        fileList.appendChild(li);
+                    });
+                }
+            } catch (error) {
+                fileList.innerHTML = '<p>Impossible de charger les fichiers.</p>';
+                console.error(error);
+            }
+        }
+
+        // --- Gestion de l'envoi de fichier ---
+        uploadForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const file = fileInput.files[0];
+            if (!file) {
+                showStatus('Veuillez sélectionner un fichier.', true);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            showStatus('Envoi en cours...');
+
+            try {
+                const response = await fetch(`${API_PREFIX}/upload/`, {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (response.ok) {
+                    showStatus('Fichier envoyé avec succès !');
+                    fileInput.value = ''; // Réinitialiser le champ
+                    fetchFiles(); // Mettre à jour la liste des fichiers
+                } else {
+                    const errorData = await response.json();
+                    showStatus(`Erreur : ${errorData.detail || 'Erreur inconnue'}`, true);
+                }
+            } catch (error) {
+                showStatus('Erreur de connexion lors de l\'envoi.', true);
+                console.error(error);
+            }
+        });
+
+        // --- Charger les fichiers au démarrage ---
+        document.addEventListener('DOMContentLoaded', fetchFiles);
+    </script>
+</body>
+</html>
